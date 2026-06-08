@@ -57,7 +57,7 @@ def main() -> int:
     host = os.environ.get("SMTP_HOST")
     port = int(os.environ.get("SMTP_PORT", "587"))
     user = os.environ.get("SMTP_USER")
-    password = os.environ.get("SMTP_PASS")
+    password = (os.environ.get("SMTP_PASS") or "").replace(" ", "")
 
     if not (host and user and password):
         print("email: SMTP env not set (SMTP_HOST/SMTP_USER/SMTP_PASS) — skipping", file=sys.stderr)
