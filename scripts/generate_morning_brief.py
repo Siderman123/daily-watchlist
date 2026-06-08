@@ -33,6 +33,24 @@ MORNING_BRIEF_CONFIG_CANDIDATES = ("morning-brief.yaml", "morning-brief.example.
 TEMPLATE_NAME = "morning-brief-template.md"
 OUTPUT_DIRNAME = "briefings"
 
+# Map config tape symbols → yfinance symbols (FMP free tier dropped /api/v3/quote
+# in 2024, so we fall back to yfinance for the macro tape).
+YF_SYMBOL_MAP = {
+    "SPY": "SPY",
+    "QQQ": "QQQ",
+    "IWM": "IWM",
+    "VIX": "^VIX",
+    "VIXY": "VIXY",
+    "TLT": "TLT",
+    "DXY": "DX-Y.NYB",
+    "GLD": "GLD",
+    "USO": "USO",
+    "CLUSD": "CL=F",
+    "BZUSD": "BZ=F",
+    "BTC": "BTC-USD",
+    "BTCUSD": "BTC-USD",
+}
+
 
 def log(message: str) -> None:
     print(message, file=sys.stderr, flush=True)
@@ -85,6 +103,78 @@ def run_json_script(workspace_root: Path, script_name: str) -> dict[str, Any]:
     except json.JSONDecodeError as exc:
         log(f"{script_name} produced non-JSON output: {exc}")
         return {}
+
+
+def fetch_macro_via_yfinance(tape_tickers: list[dict[str, str]]) -> dict[str, Any]:
+    try:
+        import yfinance as yf
+    except ImportError:
+        log("yfinance not installed — skipping macro fetch")
+        return {}
+
+    symbols_wanted = [entry.get("symbol") for entry in tape_tickers if entry.get("symbol")]
+    yf_symbols = [YF_SYMBOL_MAP.get(s, s) for s in symbols_wanted]
+    if not yf_symbols:
+        return {}
+
+    macro: dict[str, Any] = {}
+    try:
+        data = yf.download(
+            yf_symbols, period="2d", interval="1d",
+            group_by="ticker", progress=False, auto_adjust=False, threads=True,
+        )
+    except Exception as exc:
+        log(f"yfinance download failed: {exc}")
+        return {}
+
+    for original, yf_sym in zip(symbols_wanted, yf_symbols):
+        try:
+            frame = data[yf_sym] if len(yf_symbols) > 1 else data
+            closes = frame["Close"].dropna()
+            if len(closes) < 1:
+                continue
+            last = float(closes.iloc[-1])
+            prev = float(closes.iloc[-2]) if len(closes) >= 2 else None
+            change_pct = ((last - prev) / prev * 100) if prev else None
+            macro[original] = {
+                "price": last,
+                "change_pct": change_pct,
+                "change": (last - prev) if prev else None,
+            }
+        except Exception as exc:
+            log(f"yfinance parse failed for {original} ({yf_sym}): {exc}")
+            continue
+
+    vix = macro.get("VIX") or {}
+    spy = macro.get("SPY") or {}
+    vix_price = vix.get("price")
+    spy_change = spy.get("change_pct")
+    if vix_price is None:
+        sentiment = "Unknown"
+    elif vix_price < 15:
+        sentiment = "Optimistic"
+    elif vix_price < 20:
+        sentiment = "Normal"
+    elif vix_price < 30:
+        sentiment = "Cautious"
+    else:
+        sentiment = "Panic"
+    if sentiment != "Unknown" and isinstance(spy_change, (int, float)):
+        if spy_change > 1:
+            sentiment += ", risk-on"
+        elif spy_change < -1:
+            sentiment += ", risk-off"
+    if vix_price is not None:
+        macro["VIX"]["status"] = sentiment
+
+    return {"macro": macro, "sentiment": sentiment}
+
+
+def macro_has_real_data(macro_payload: dict[str, Any]) -> bool:
+    macro = (macro_payload or {}).get("macro") or {}
+    return any(
+        isinstance((q or {}).get("price"), (int, float)) for q in macro.values()
+    )
 
 
 def fmt_pct(value: Any) -> str:
@@ -270,6 +360,10 @@ def main() -> int:
 
     market_data = run_json_script(workspace_root, "fetch_market_data.py")
     macro_data = run_json_script(workspace_root, "fetch_macro_data.py")
+
+    if not macro_has_real_data(macro_data):
+        log("FMP macro fetch returned no data — falling back to yfinance")
+        macro_data = fetch_macro_via_yfinance(brief_config.get("tape_tickers") or [])
 
     brief_path = build_brief(
         workspace_root, brief_config, template_text, market_data, macro_data
