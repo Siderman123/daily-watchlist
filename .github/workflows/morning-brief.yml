@@ -1,0 +1,56 @@
+name: Morning Brief
+
+on:
+  schedule:
+    # 10:00 UTC = 6:00 AM ET (EDT) / 5:00 AM ET (EST).
+    # Adjust to your timezone. GitHub cron is UTC.
+    - cron: '0 10 * * 1-5'
+  workflow_dispatch: {}
+
+jobs:
+  brief:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Seed local config if missing
+        run: |
+          mkdir -p config
+          if [ ! -f config/daily-watchlist.yaml ]; then
+            cp config/daily-watchlist.example.yaml config/daily-watchlist.yaml
+          fi
+          if [ ! -f config/morning-brief.yaml ]; then
+            cp config/morning-brief.example.yaml config/morning-brief.yaml
+          fi
+          if [ ! -f config/daily-watchlist.env ]; then
+            : > config/daily-watchlist.env
+          fi
+          if [ -n "$FMP_API_KEY" ]; then
+            echo "FMP_API_KEY=$FMP_API_KEY" >> config/daily-watchlist.env
+          fi
+        env:
+          FMP_API_KEY: ${{ secrets.FMP_API_KEY }}
+
+      - name: Generate brief
+        run: python scripts/generate_morning_brief.py
+
+      - name: Email brief
+        env:
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+        run: python scripts/email_brief.py
+
+      - name: Upload brief artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: morning-brief
+          path: briefings/**/*.md

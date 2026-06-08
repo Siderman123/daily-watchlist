@@ -5,6 +5,12 @@ config/daily-watchlist.env
 # Generated reports (user content)
 reports/
 daily-watchlist-reports/
+briefings/
+
+# Local user configs (examples are committed)
+config/daily-watchlist.yaml
+config/daily-watchlist-watchlist.md
+config/morning-brief.yaml
 
 # Hypothesis Tracker workspace data (user content)
 config/hypothesis-tracker.env
