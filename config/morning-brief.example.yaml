@@ -1,0 +1,47 @@
+# Morning Brief configuration
+#
+# Copy this to config/morning-brief.yaml and edit.
+# The 6am GitHub Actions cron reads this file.
+
+# Voice / framing used in the briefing header and as a style hint to Claude
+# when run interactively. Keep it short — this gets injected into every brief.
+voice: |
+  Skip fluff. Lead with what moved and why.
+  Frame for macro + equities. Connect ticker moves to macro drivers when possible.
+  Reader is at coffee, has 90 seconds.
+  Tone: WSJ Markets desk meets Morning Brew — terse, plainspoken, no hype.
+
+# Email delivery (used by the scheduled workflow). Comment out to disable email.
+email:
+  to: "esiderman@gmail.com"
+  from: "morning-brief@noreply"
+  subject_prefix: "Morning Brief"
+
+# Reading-list suggestions surfaced in the brief.
+# These are not fetched — they are nudges in the email so the user knows
+# what to open first.
+reading_list:
+  - "WSJ — Markets section (front page)"
+  - "Bloomberg — Daybreak Americas podcast (10 min)"
+  - "Morning Brew — daily email"
+
+# Macro tickers to summarize at the top. Defaults match the existing
+# macro fetcher; override here if you want a different basket.
+tape_tickers:
+  - { symbol: "SPY",   label: "S&P 500" }
+  - { symbol: "QQQ",   label: "Nasdaq 100" }
+  - { symbol: "VIX",   label: "VIX" }
+  - { symbol: "TLT",   label: "20Y Treasuries" }
+  - { symbol: "DXY",   label: "Dollar" }
+  - { symbol: "CLUSD", label: "WTI Crude" }
+  - { symbol: "GLD",   label: "Gold" }
+  - { symbol: "BTC",   label: "Bitcoin" }
+
+# How many ticker moves to highlight as "rep list candidates".
+rep_candidate_count: 5
+
+# Themes to mention in the brief (separate from focus_areas in dw config).
+themes:
+  - "Rates path / Fed speak"
+  - "Mega-cap tech earnings cadence"
+  - "Energy + Middle East risk premium"
