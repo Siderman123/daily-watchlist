@@ -29,6 +29,9 @@ jobs:
           if [ ! -f config/morning-brief.yaml ]; then
             cp config/morning-brief.example.yaml config/morning-brief.yaml
           fi
+          if [ ! -f config/daily-watchlist-watchlist.md ]; then
+            cp config/daily-watchlist.watchlist.example.md config/daily-watchlist-watchlist.md
+          fi
           if [ ! -f config/daily-watchlist.env ]; then
             : > config/daily-watchlist.env
           fi
